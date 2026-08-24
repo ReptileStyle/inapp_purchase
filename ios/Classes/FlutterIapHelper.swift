@@ -66,6 +66,39 @@ enum FlutterIapHelper {
         return String(data: data, encoding: .utf8)
     }
 
+    /// JSON-safe diagnostics for native StoreKit failures.
+    ///
+    /// Do not serialize `userInfo` values wholesale: they can contain data that
+    /// must not leave the device. The domain, code, known descriptions, keys,
+    /// and underlying error chain are enough to identify StoreKit/ASD failures.
+    static func nativeErrorDetails(from error: Error) -> [String: Any] {
+        nativeErrorDetails(from: error as NSError, depth: 0)
+    }
+
+    private static func nativeErrorDetails(from error: NSError, depth: Int) -> [String: Any] {
+        var details: [String: Any] = [
+            "domain": error.domain,
+            "code": error.code,
+            "localizedDescription": error.localizedDescription,
+            "userInfoKeys": error.userInfo.keys.map { String(describing: $0) }.sorted(),
+        ]
+
+        if let failureReason = error.localizedFailureReason {
+            details["localizedFailureReason"] = failureReason
+        }
+        if let recoverySuggestion = error.localizedRecoverySuggestion {
+            details["localizedRecoverySuggestion"] = recoverySuggestion
+        }
+        if let debugDescription = error.userInfo[NSDebugDescriptionErrorKey] as? String {
+            details["debugDescription"] = debugDescription
+        }
+        if depth < 4, let underlyingError = error.userInfo[NSUnderlyingErrorKey] as? NSError {
+            details["underlyingError"] = nativeErrorDetails(from: underlyingError, depth: depth + 1)
+        }
+
+        return details
+    }
+
     // MARK: - Parsing helpers
 
     static func parseProductQueryType(_ rawValue: String?) -> ProductQueryType {

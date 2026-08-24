@@ -349,16 +349,12 @@ public class FlutterInappPurchasePlugin: NSObject, FlutterPlugin {
             } catch {
                 FlutterIapLog.failure("requestPurchase", error: error)
                 let code: ErrorCode = .purchaseError
-                let errorData: [String: Any?] = [
-                    "code": code.rawValue,
-                    "message": error.localizedDescription,
-                    "productId": sku
-                ]
-                // Don't send purchase-error event here - purchaseErrorListener will handle it
-                // if let payload = FlutterIapHelper.jsonString(from: FlutterIapHelper.sanitizeDictionary(errorData)) {
-                //     channel?.invokeMethod("purchase-error", arguments: payload)
-                // }
-                result(FlutterError(code: code.rawValue, message: defaultMessage(for: code), details: error.localizedDescription))
+                let nativeErrorDetails = FlutterIapHelper.nativeErrorDetails(from: error)
+                result(FlutterError(
+                    code: code.rawValue,
+                    message: defaultMessage(for: code),
+                    details: FlutterIapHelper.jsonString(from: nativeErrorDetails) ?? error.localizedDescription
+                ))
             }
         }
     }
